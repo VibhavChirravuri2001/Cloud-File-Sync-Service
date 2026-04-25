@@ -1,4 +1,5 @@
 import json
+from contextlib import asynccontextmanager
 from datetime import datetime
 
 import structlog
@@ -44,7 +45,22 @@ from backend.app.telemetry import latency_timer, metrics
 logger = structlog.get_logger()
 settings = get_settings()
 
-app = FastAPI(title="Cloud File Sync Service", version="0.1.0")
+
+def initialize_app_state() -> None:
+    Base.metadata.create_all(bind=engine)
+    settings.object_storage_root.mkdir(parents=True, exist_ok=True)
+    settings.upload_staging_root.mkdir(parents=True, exist_ok=True)
+    with SessionLocal() as db:
+        seed_demo_workspace(db)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    initialize_app_state()
+    yield
+
+
+app = FastAPI(title="Cloud File Sync Service", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -52,15 +68,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-@app.on_event("startup")
-def startup() -> None:
-    Base.metadata.create_all(bind=engine)
-    settings.object_storage_root.mkdir(parents=True, exist_ok=True)
-    settings.upload_staging_root.mkdir(parents=True, exist_ok=True)
-    with SessionLocal() as db:
-        seed_demo_workspace(db)
 
 
 def seed_demo_workspace(db: Session) -> None:

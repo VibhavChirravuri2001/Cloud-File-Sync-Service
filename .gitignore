@@ -12,8 +12,8 @@ build/
 node_modules/
 .next/
 .vite/
-storage/objects/
-storage/uploads/
+storage/
 *.db
 *.sqlite3
+*.egg-info/
 coverage.xml

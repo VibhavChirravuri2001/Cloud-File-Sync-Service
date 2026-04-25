@@ -32,6 +32,30 @@ flowchart LR
 - Prometheus-style JSON metrics for uploads, failures, conflicts, restores, and latency
 - React pages for dashboard, file browser, upload, file detail, and monitoring
 
+## Implemented API Surface
+
+- `GET /bootstrap`
+- `POST /folders`
+- `GET /folders/{folder_id}/children`
+- `POST /files/upload`
+- `GET /files/{file_id}`
+- `GET /files/{file_id}/versions`
+- `POST /files/{file_id}/restore/{version_id}`
+- `POST /files/{file_id}/sync`
+- `DELETE /files/{file_id}`
+- `POST /files/{file_id}/restore`
+- `GET /recycle-bin`
+- `POST /files/{file_id}/share`
+- `GET /files/shared-with-me`
+- `POST /uploads/start`
+- `POST /uploads/{upload_id}/chunk`
+- `POST /uploads/{upload_id}/complete`
+- `GET /uploads/{upload_id}/status`
+- `GET /sync/changes?since=...`
+- `GET /audit/{file_id}`
+- `GET /metrics`
+- `GET /dashboard`
+
 ## Local Development
 
 ```powershell
@@ -42,8 +66,108 @@ docker compose up -d postgres redis minio
 uvicorn backend.app.main:app --reload
 ```
 
-The frontend will live in `frontend/` and run separately with Vite.
+Run the frontend:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+## API Examples
+
+Upload a file:
+
+```bash
+curl -X POST http://localhost:8000/files/upload \
+  -F "folder_id=<root-folder-id>" \
+  -F "user_id=<user-id>" \
+  -F "file=@resume.pdf"
+```
+
+Conflict detection:
+
+```json
+{
+  "client_base_version": 3,
+  "new_content_hash": "abc123"
+}
+```
+
+If the server is already at version 4:
+
+```json
+{
+  "status": "conflict",
+  "server_version": 4,
+  "client_base_version": 3,
+  "message": "File was updated by another client"
+}
+```
+
+More examples are in [docs/api-examples.md](docs/api-examples.md).
+
+## Database Schema
+
+The service includes SQLAlchemy models for:
+
+- `users`
+- `workspaces`
+- `folders`
+- `files`
+- `file_versions`
+- `file_permissions`
+- `upload_sessions`
+- `sync_events`
+- `audit_logs`
+
+Schema notes are in [docs/database-schema.md](docs/database-schema.md).
+
+## Screenshots
+
+The React app includes dashboard, file browser, upload, detail, and monitoring views. Suggested screenshot coverage is listed in [docs/screenshots.md](docs/screenshots.md).
+
+## Testing
+
+```powershell
+python -m pip install -e ".[dev]"
+pytest tests
+```
+
+Coverage focuses on the most resume-relevant flows:
+
+- normal upload and version creation
+- conflict detection
+- soft delete, recycle bin, and restore
+- resumable upload chunk assembly
+
+## Metrics
+
+`GET /metrics` returns JSON telemetry:
+
+```json
+{
+  "uploads_total": 120,
+  "failed_uploads": 3,
+  "avg_upload_latency_ms": 240,
+  "downloads_total": 18,
+  "avg_download_latency_ms": 91,
+  "conflicts_detected": 7,
+  "restore_operations": 4,
+  "background_job_failures": 0,
+  "cache_hit_rate": 0.82
+}
+```
+
+## Limitations and Future Improvements
+
+- Replace demo bootstrap identity with real authentication and authorization middleware.
+- Add MinIO/S3 object storage adapter while keeping the local storage adapter for tests.
+- Move chunk assembly and virus/content scanning into background workers.
+- Add optimistic locking at the database transaction layer for high concurrency.
+- Emit Prometheus text format in addition to the JSON metrics endpoint.
+- Add browser-level UI tests and generated screenshots in CI.
 
 ## Current Status
 
-This repository is being built in staged commits so the implementation history reads like a real project evolution.
+The repository is built in staged commits so the implementation history reads like a real project evolution.
