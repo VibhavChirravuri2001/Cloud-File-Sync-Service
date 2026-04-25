@@ -74,6 +74,18 @@ npm install
 npm run dev
 ```
 
+## GitHub Pages
+
+The React console is configured for GitHub Pages at:
+
+```text
+https://vibhavchirravuri2001.github.io/Cloud-File-Sync-Service/
+```
+
+The workflow in `.github/workflows/pages.yml` builds `frontend/` and deploys the Vite `dist/` artifact whenever `main` is pushed. Because GitHub Pages is static hosting, the UI automatically falls back to demo data when a live FastAPI backend is not reachable.
+
+To connect Pages to a deployed backend, add a repository variable named `VITE_API_BASE` in GitHub with the public API URL, then rerun the Pages workflow.
+
 ## API Examples
 
 Upload a file:

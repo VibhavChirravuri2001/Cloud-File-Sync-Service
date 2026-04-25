@@ -57,6 +57,17 @@ aside {
   margin-bottom: 1.4rem;
 }
 
+.demo-pill {
+  background: #f4c95d;
+  border-radius: 999px;
+  color: #172026;
+  display: inline-flex;
+  font-size: 0.78rem;
+  font-weight: 800;
+  margin-bottom: 1rem;
+  padding: 0.25rem 0.6rem;
+}
+
 nav {
   display: grid;
   gap: 0.45rem;

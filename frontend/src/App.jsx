@@ -18,6 +18,115 @@ import {
 import "./styles.css";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:8000";
+const demoNow = new Date().toISOString();
+const demoFileId = "demo-resume-pdf";
+const demoBootstrap = {
+  user_id: "demo-user",
+  workspace_id: "demo-workspace",
+  root_folder_id: "demo-root",
+};
+const demoDashboard = {
+  total_files: 3,
+  failed_syncs: 1,
+  metrics: {
+    uploads_total: 42,
+    failed_uploads: 2,
+    avg_upload_latency_ms: 218,
+    downloads_total: 19,
+    avg_download_latency_ms: 87,
+    conflicts_detected: 3,
+    restore_operations: 5,
+    background_job_failures: 0,
+    cache_hit_rate: 0.91,
+  },
+  recent_changes: [
+    { file_id: demoFileId, change_type: "updated", version: 4, updated_at: demoNow },
+    { file_id: "demo-project-docx", change_type: "restored", version: 2, updated_at: demoNow },
+    { file_id: "demo-photo-png", change_type: "conflict", version: 7, updated_at: demoNow },
+  ],
+};
+const demoChildren = {
+  folders: [
+    {
+      id: "demo-documents",
+      workspace_id: "demo-workspace",
+      parent_folder_id: "demo-root",
+      name: "documents",
+      path: "/documents",
+      created_at: demoNow,
+      updated_at: demoNow,
+    },
+    {
+      id: "demo-school",
+      workspace_id: "demo-workspace",
+      parent_folder_id: "demo-root",
+      name: "school",
+      path: "/school",
+      created_at: demoNow,
+      updated_at: demoNow,
+    },
+  ],
+  files: [
+    {
+      id: demoFileId,
+      workspace_id: "demo-workspace",
+      folder_id: "demo-root",
+      owner_id: "demo-user",
+      name: "resume.pdf",
+      path: "/resume.pdf",
+      current_version_id: "demo-version-4",
+      size_bytes: 284112,
+      content_hash: "62d9b42f7e8a-demo-hash",
+      is_deleted: false,
+      deleted_at: null,
+      created_at: demoNow,
+      updated_at: demoNow,
+      version_number: 4,
+    },
+    {
+      id: "demo-project-docx",
+      workspace_id: "demo-workspace",
+      folder_id: "demo-root",
+      owner_id: "demo-user",
+      name: "project.docx",
+      path: "/school/project.docx",
+      current_version_id: "demo-version-2",
+      size_bytes: 91244,
+      content_hash: "1ec9a-demo-hash",
+      is_deleted: false,
+      deleted_at: null,
+      created_at: demoNow,
+      updated_at: demoNow,
+      version_number: 2,
+    },
+  ],
+};
+const demoVersions = [
+  {
+    id: "demo-version-1",
+    file_id: demoFileId,
+    version_number: 1,
+    storage_path: "storage/objects/demo-resume/v1.pdf",
+    size_bytes: 199840,
+    content_hash: "demo-v1",
+    created_by: "demo-user",
+    created_at: demoNow,
+  },
+  {
+    id: "demo-version-4",
+    file_id: demoFileId,
+    version_number: 4,
+    storage_path: "storage/objects/demo-resume/v4.pdf",
+    size_bytes: 284112,
+    content_hash: "62d9b42f7e8a-demo-hash",
+    created_by: "demo-user",
+    created_at: demoNow,
+  },
+];
+const demoAudit = [
+  { id: "audit-1", user_id: "demo-user", action: "file.version_created", created_at: demoNow },
+  { id: "audit-2", user_id: "demo-user", action: "file.shared", created_at: demoNow },
+];
 
 async function api(path, options = {}) {
   const response = await fetch(`${API_BASE}${path}`, options);
@@ -321,21 +430,43 @@ function App() {
   const [versions, setVersions] = useState([]);
   const [audit, setAudit] = useState([]);
   const [toast, setToast] = useState("");
+  const [demoMode, setDemoMode] = useState(false);
 
   async function reload(root = bootstrap) {
-    const boot = root || (await api("/bootstrap"));
-    setBootstrap(boot);
-    const [dash, folderChildren, metricData] = await Promise.all([
-      api("/dashboard"),
-      api(`/folders/${boot.root_folder_id}/children`),
-      api("/metrics"),
-    ]);
-    setDashboard(dash);
-    setChildren(folderChildren);
-    setMetrics(metricData);
+    try {
+      const boot = root || (await api("/bootstrap"));
+      setBootstrap(boot);
+      const [dash, folderChildren, metricData] = await Promise.all([
+        api("/dashboard"),
+        api(`/folders/${boot.root_folder_id}/children`),
+        api("/metrics"),
+      ]);
+      setDashboard(dash);
+      setChildren(folderChildren);
+      setMetrics(metricData);
+      setDemoMode(false);
+    } catch (error) {
+      setBootstrap(demoBootstrap);
+      setDashboard(demoDashboard);
+      setChildren(demoChildren);
+      setMetrics(demoDashboard.metrics);
+      setSelectedFile(demoChildren.files[0]);
+      setVersions(demoVersions);
+      setAudit(demoAudit);
+      setDemoMode(true);
+      setToast("Demo mode: connect VITE_API_BASE to use a live FastAPI backend.");
+    }
   }
 
   async function selectFile(fileId) {
+    if (demoMode) {
+      const file = demoChildren.files.find((item) => item.id === fileId) || demoChildren.files[0];
+      setSelectedFile(file);
+      setVersions(demoVersions.filter((version) => version.file_id === file.id));
+      setAudit(demoAudit);
+      setTab("detail");
+      return;
+    }
     const [file, versionData, auditData] = await Promise.all([
       api(`/files/${fileId}`),
       api(`/files/${fileId}/versions`),
@@ -367,6 +498,10 @@ function App() {
         await selectFile(fileId);
       },
       createFolder: async () => {
+        if (demoMode) {
+          setToast("Demo mode: folder creation is available when the API is connected.");
+          return;
+        }
         await api("/folders", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -379,11 +514,19 @@ function App() {
         await reload();
       },
       restoreVersion: async (versionId) => {
+        if (demoMode) {
+          setToast(`Demo mode: would restore ${versionId}.`);
+          return;
+        }
         const restored = await api(`/files/${selectedFile.id}/restore/${versionId}`, { method: "POST" });
         await selectFile(restored.id);
         await reload();
       },
       simulateConflict: async () => {
+        if (demoMode) {
+          setToast("File was updated by another client");
+          return;
+        }
         const response = await api(`/files/${selectedFile.id}/sync`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -396,11 +539,19 @@ function App() {
         await reload();
       },
       softDelete: async () => {
+        if (demoMode) {
+          setToast("Demo mode: soft delete is available when the API is connected.");
+          return;
+        }
         const response = await api(`/files/${selectedFile.id}`, { method: "DELETE" });
         setSelectedFile(response);
         await reload();
       },
       shareFile: async () => {
+        if (demoMode) {
+          setToast("Permission set: editor");
+          return;
+        }
         const response = await api(`/files/${selectedFile.id}/share`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -409,7 +560,7 @@ function App() {
         setToast(`Permission set: ${response.permission_type}`);
       },
     }),
-    [bootstrap, dashboard, children, metrics, selectedFile, versions, audit],
+    [bootstrap, dashboard, children, metrics, selectedFile, versions, audit, demoMode],
   );
 
   if (!bootstrap) {
@@ -431,6 +582,7 @@ function App() {
           <CloudUpload size={24} />
           <span>Cloud Sync</span>
         </div>
+        {demoMode && <div className="demo-pill">Pages demo</div>}
         <nav>
           {tabs.map(([key, Icon, label]) => (
             <button className={tab === key ? "active" : ""} key={key} onClick={() => setTab(key)}>
